@@ -35,19 +35,12 @@ A back-of-the-envelope calculation is a quick estimate using simple arithmetic a
 # 3. Main criteria for measuring a system
 
 | Metric | Meaning | How to measure / ask |
-
 | --- | --- | --- |
-
 | Latency | Time taken to return a response after a user action or request. | Milliseconds (ms). Ask what response-time target is expected. |
-
 | Throughput | Number of requests or operations handled per second. | Requests/second (RPS). Estimate incoming workload and required processing rate. |
-
 | Bandwidth | Amount of data transferred per second. | Bits/second (bps). Request rate x average payload size x 8. |
-
 | Traffic pattern | Difference between normal load and peak load. | Ask for peak RPS or agree on a peak multiplier. |
-
 | Read/write mix | Whether the application reads data more often, writes more often, or does both at similar levels. | Estimate the relative volume of read and write operations. |
-
 | Latency percentiles | Response-time distribution, especially for slower requests. | Sort observations and inspect P95, P99 or other agreed percentiles. |
 
 ## 3.1 Latency
@@ -55,15 +48,10 @@ A back-of-the-envelope calculation is a quick estimate using simple arithmetic a
 Latency is the time between a user action and the system response. Examples include sending a message, opening a video or submitting a search.
 
 | Lecture guideline | Interpretation |
-
 | --- | --- |
-
 | Below 100 ms | Very fast response; generally feels immediate. |
-
 | 100 to 300 ms | Usually considered a good response range in the lecture. |
-
 | Around 1 second | Users may start noticing the delay. |
-
 | Above 1 second | Can produce a poor user experience, especially when repeated. |
 
 These are rough interview guidelines from the lecture, not universal service-level targets. The right target depends on the operation and product.
@@ -101,13 +89,9 @@ The lecture suggests 3x normal traffic as a rough starting assumption when the i
 ## 4.2 Read-heavy, write-heavy and balanced systems
 
 | Workload type | Meaning | Examples used in the lecture |
-
 | --- | --- | --- |
-
 | Read-heavy | Users retrieve or view existing data much more often than they create or update it. | YouTube and Instagram: most users watch content; a smaller share creates it. |
-
 | Balanced | Read and write activity are of broadly comparable importance. | WhatsApp: users both send and receive messages. |
-
 | Write-heavy | The system receives frequent updates or new data. | Uber and Zomato tracking: driver location or order-status updates are repeatedly sent to the system. |
 
 Classify the workload based on the dominant operations for the use case being designed. One product can have different read/write patterns across different features.
@@ -117,13 +101,9 @@ Classify the workload based on the dominant operations for the use case being de
 The average latency can hide a slow experience for a meaningful group of users. Percentiles show how far the slower requests extend into the tail of the distribution.
 
 | Measure | Meaning |
-
 | --- | --- |
-
 | P50 | 50% of observed requests completed at or below this latency. |
-
 | P95 | 95% of observed requests completed at or below this latency. |
-
 | P99 | 99% of observed requests completed at or below this latency. |
 
 ## Lecture example: 100 users
@@ -143,13 +123,9 @@ The average is 245 ms, which looks acceptable under the lecture’s rough guidel
 # 6. Useful latency and data units
 
 | Unit | Equivalent in seconds | Typical example from the lecture |
-
 | --- | --- | --- |
-
 | Nanosecond (ns) | 10^-9 seconds | RAM read: roughly 100 ns |
-
 | Microsecond (us) | 10^-6 seconds | SSD read: roughly 100 us |
-
 | Millisecond (ms) | 10^-3 seconds | HDD read: roughly 10 ms |
 
 Time conversions: 1 second = 1,000 ms; 1 ms = 1,000 us; 1 us = 1,000 ns
@@ -163,13 +139,9 @@ A Content Delivery Network (CDN) places content closer to users. This can reduce
 ## Data units used in the worked estimate
 
 | Unit | Conversion used in the lecture |
-
 | --- | --- |
-
 | 1 byte | 8 bits |
-
 | 1 KB | 1,000 bytes for the rounded estimate |
-
 | 1 day | 86,400 seconds |
 
 Some systems use 1 KiB = 1,024 bytes. State which convention you are using and stay consistent. The worked example below uses decimal units for easy estimation.
@@ -179,19 +151,12 @@ Some systems use 1 KiB = 1,024 bytes. State which convention you are using and s
 The lecture uses a simplified messaging workload. Every number below is an assumption for the exercise, not a claim about WhatsApp’s actual traffic or infrastructure.
 
 | Assumption | Value |
-
 | --- | --- |
-
 | Daily active users (DAU) | 500 million |
-
 | Messages per user per day | 40 |
-
 | Text message size | 200 bytes |
-
 | Photo message size | 200 KB = 200,000 bytes |
-
 | Message mix | 90% text, 10% photo |
-
 | Assumed capacity per server | 1,000 requests/second |
 
 ## Step 1: Calculate total messages per day
@@ -249,25 +214,15 @@ For a storage estimate, first calculate the bytes generated per day, then multip
 # 8. Interview checklist
 
 | Ask or state | Why it matters |
-
 | --- | --- |
-
 | How many users? DAU or MAU? | Sets the user population for the estimate. |
-
 | How many actions or requests per user per day? | Converts users into total requests. |
-
 | How many users are active at the same time? | Helps estimate concurrent load when required. |
-
 | What is the average request or payload size? | Converts RPS into bandwidth and data volume. |
-
 | What percentage is text, image, video or another payload type? | Different payload sizes change bandwidth and storage. |
-
 | What is the peak-to-average multiplier? | Determines the capacity target. |
-
 | Is the workload read-heavy, write-heavy or balanced? | Helps identify the dominant access pattern. |
-
 | What latency target should the system meet? | Defines the response-time requirement. |
-
 | What P95/P99 target is expected? | Prevents slow tail requests from being hidden by the average. |
 
 # 9. How to explain the topic in very little time
@@ -283,23 +238,14 @@ For a storage estimate, first calculate the bytes generated per day, then multip
 ## Formula sheet
 
 | What you need | Formula |
-
 | --- | --- |
-
 | Requests/day | DAU x requests per user per day |
-
 | Average RPS | Requests/day / 86,400 |
-
 | Peak RPS | Average RPS x peak multiplier |
-
 | Bandwidth (bps) | RPS x average bytes/request x 8 |
-
 | Daily data volume | Bytes/request x requests/day |
-
 | Storage for N days | Daily data volume x N |
-
 | Servers required | Peak RPS / capacity per server, rounded up |
-
 | Average latency | Sum of all request latencies / number of requests |
 
 > **Common mistakes to avoid.** Do not confuse users with requests per second. Do not report bandwidth in bytes/second when the question asks for bits/second. Do not size only for average traffic. Do not rely only on average latency. State whether KB means 1,000 or 1,024 bytes. Keep every assumption visible.
