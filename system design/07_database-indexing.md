@@ -17,6 +17,7 @@ Ye notes "Database Indexing" lecture (System Design Episode 7) se banaye gaye ha
 - [Index Kaise Store Hota Hai: B-Tree](#index-kaise-store-hota-hai-b-tree)
 - [Index Update Ka Problem](#index-update-ka-problem)
 - [LSM Tree aur Cassandra](#lsm-tree-aur-cassandra)
+- [B-Tree vs LSM Tree](#b-tree-vs-lsm-tree)
 - [Index Kab Banana Chahiye](#index-kab-banana-chahiye)
 - [Interview Mein Kya Bolna Hai](#interview-mein-kya-bolna-hai)
 - [Recap](#recap)
@@ -30,6 +31,12 @@ Pichle lecture mein dekha tha ki database mein data kaise store hota hai. Ab ek 
 Instagram ka example lo. Login karte waqt email aur password match karna hota hai. Chhote database mein (jaise 1000 users) ye aasaan hai. Table mein ek-ek row dekhte jao aur match karo.
 
 Lekin Instagram ke paas 100 crore users hain. Har login pe agar poori table scan karni padi, toh system ruk jaayega.
+
+| Users | Linear search mein max checks | Kya chalega? |
+|---|---|---|
+| 1,000 | 1,000 | Haan, chal jaata hai |
+| 10 lakh | 10 lakh | Dheere chalega |
+| 100 crore | 100 crore | Nahi chalega |
 
 ```mermaid
 flowchart LR
@@ -48,7 +55,11 @@ Index ek extra structure hai jo ek column ke values ko sorted order mein rakhta 
 
 Matlab index ke saath search ka kaam bahut chhota ho jaata hai. Pehle index mein dhoondo, phir seedha us row pe jao.
 
-Index ke do faayde hain: fast read (search). Aur iska nuksaan: write slow ho jaata hai, aur extra storage lagti hai.
+| Index ka faayda | Index ka nuksaan |
+|---|---|
+| Read (search) fast hota hai | Write slow ho jaata hai |
+| Query ka kaam kam hota hai | Extra storage lagti hai |
+| Sorting ka kaam asaan hota hai | Har index ko maintain karna padta hai |
 
 Ye bhi yaad rakho ki har cheez pe index nahi banana chahiye. Kab banana hai, kis column pe banana hai, aur kahan banana hai, ye decide karna zaroori hai.
 
@@ -82,9 +93,17 @@ Ye list sorted hai subject name ke hisaab se, shelf number ke hisaab se nahi. Ky
 
 ## Linear Search vs Binary Search
 
-Linear search matlab ek-ek karke check karna. 10 books hain toh 10 check. 10 crore hain toh 10 crore check. Ye bahut slow hai.
+Linear search matlab ek-ek karke check karna. 10 books hain toh 10 check. 10 crore hain toh 10 crore check.
 
 Sorted list mein Binary Search use hota hai. Beech mein check karo, agar target uske upar hai toh upar wala half, neeche hai toh neeche wala half. Har step mein aadha search space kat jaata hai.
+
+| Point | Linear Search | Binary Search |
+|---|---|---|
+| Data sorted hona chahiye? | Nahi | Haan |
+| Time complexity | O(n) | O(log n) |
+| 10 items mein max checks | 10 | 4 |
+| 10 crore items mein max checks | 10 crore | Lagbhag 27 |
+| Index ke saath use hota hai? | Nahi | Haan |
 
 Maths dhoondna hai. Beech mein History aaya. Maths History ke baad aata hai, toh neeche dekho. Physics mila. Maths Physics se pehle hai, toh upar dekho. Maths mil gaya. Teen-chaar steps mein.
 
@@ -103,13 +122,13 @@ Isliye sorted index ke saath search fast hota hai.
 
 ## Index Ke Types
 
-Index ko kai angles se categorize kiya jaata hai. Teen basic types samajhne chahiye.
+Index ke liye ek column chunte hain, jiske basis pe query aayegi. Index ke types ko teen angles se samajh sakte hain.
 
-Index ke liye ek column chunte hain. Kaun sa column? Jiske basis pe query aayegi. Iske alawa index types ye hain:
-
-- Primary Index: Primary key pe banta hai.
-- Secondary Index: Non-primary column pe banta hai.
-- Composite Index: Ek se zyada columns pe banta hai.
+| Index Type | Kis column pe banta hai | Kitne ho sakte hain | Example |
+|---|---|---|---|
+| Primary Index | Primary key pe | Ek table mein ek | Roll number |
+| Secondary Index | Non-primary column pe | Kai bhi | Naam, email |
+| Composite Index | Do ya zyada columns pe | Kai bhi | Last name + First name |
 
 ```mermaid
 flowchart TD
@@ -124,11 +143,14 @@ flowchart TD
 
 Primary key ek column hota hai jo har row ke liye unique hai. Jaise college mein roll number. Do students ka naam same ho sakta hai, lekin roll number alag hona chahiye.
 
-Primary index primary key pe banta hai. Ab ye ek aur sawaal uthta hai: actual database mein data bhi primary key ke hisaab se sorted hai ya nahi?
+Primary index primary key pe banta hai. Ab ek aur sawaal uthta hai: actual database mein data bhi primary key ke hisaab se sorted hai ya nahi?
 
-Clustered index: Jab actual data bhi primary key ke order mein physically store hai. Jaise roll numbers CS01, CS02, CS03 order mein hain, aur actual records bhi waise hi hain.
-
-Non-clustered index: Jab actual data kisi aur order mein hai, aur index sirf ek alag sorted list hai. Instagram mein email ke basis pe index banaya, lekin actual table ka order email ke hisaab se nahi hai.
+| Point | Clustered Index | Non-Clustered Index |
+|---|---|---|
+| Actual data ka order | Index ke order mein | Index se alag order mein |
+| Ek table pe kitne | Sirf ek | Kai bhi |
+| Example | CS01, CS02, CS03 order mein records | Email ka index, records random order mein |
+| Read speed | Range queries ke liye fast | Ek row ke liye fast, lekin extra jump lagta hai |
 
 ```mermaid
 flowchart LR
@@ -148,7 +170,12 @@ Clustered index ek table pe sirf ek hi ho sakta hai, kyunki data ek hi order mei
 
 Maan lo primary key roll number hai. Lekin tumhe naam se search karna hai. Toh naam pe ek alag index banate ho.
 
-Naam ki list sorted order mein: Aman, Ayan, Vineeta, Krish, Dog. Har naam ke saath roll number (ya row ka pointer) likha hai.
+| Naam (sorted) | Row pointer |
+|---|---|
+| Aman | Row 2 |
+| Ayan | Row 5 |
+| Krish | Row 1 |
+| Vineeta | Row 4 |
 
 Naam unique nahi hote, toh do Aman ho sakte hain. Isliye secondary index aam taur pe unique nahi hota.
 
@@ -170,14 +197,22 @@ Example students: Riya Sharma, Aman Sharma, Riya Kumari, Aman Kumar.
 
 Composite index (last name, first name):
 
-1. Kumar, Aman
-2. Kumari, Riya
-3. Sharma, Aman
-4. Sharma, Riya
+| Order | Last Name | First Name |
+|---|---|---|
+| 1 | Kumar | Aman |
+| 2 | Kumari | Riya |
+| 3 | Sharma | Aman |
+| 4 | Sharma | Riya |
 
 Ab "last name = Sharma" dhoondna easy hai. Aur "last name = Sharma, first name = Aman" ye bhi direct mil jaata hai.
 
 Ye bhi dhyan rakho ki composite index mein order matter karta hai. Last name first rakha toh last name se search fast hoga, first name se nahi.
+
+| Query | Composite (last, first) se fast? |
+|---|---|
+| Last name = Sharma | Haan |
+| Last name = Sharma, First name = Aman | Haan |
+| First name = Aman (alone) | Nahi, pura index scan hoga |
 
 ```mermaid
 flowchart TD
@@ -199,6 +234,13 @@ Isliye databases (PostgreSQL, MySQL) B-Tree (ya B+ Tree) use karte hain. B-Tree 
 
 Library example mein: pehle level pe batao ki Fiction kaunse floor pe hai, Non-fiction kahan hai, Comics kahan hai. Floor 3 pe jaane ke baad, sections mein batao ki CBSE kahan hai, ICSE kahan hai. Phir shelf pe jaao, phir rack pe.
 
+| Level | Kya batata hai | Example |
+|---|---|---|
+| Root | Kaunsa floor? | Education floor 3 pe |
+| Level 2 | Kaunsa section? | ICSE section 2 pe |
+| Level 3 | Kaunsa shelf? | Physics shelf 1 pe |
+| Leaf | Actual book / row pointer | Class 9 Physics ICSE |
+
 ```mermaid
 flowchart TD
     R["Root: Floor kaunsa?<br/>Fiction: F1, Non-fiction: F2, Education: F3"] --> F3["Floor 3<br/>CBSE: Section 1, ICSE: Section 2"]
@@ -210,8 +252,6 @@ Faayda: Har level pe bahut saari books eliminate ho jaati hain. 40 lakh books me
 
 Naya record add karna sorted list ke mukable bahut aasaan hai. Naya book aaya, toh bas uske sahi shelf pe daal do. Baaki structure same rehta hai.
 
-B-Tree ka read fast hai, aur write bhi zyada expensive nahi hai.
-
 ---
 
 ## Index Update Ka Problem
@@ -219,6 +259,12 @@ B-Tree ka read fast hai, aur write bhi zyada expensive nahi hai.
 Har naya record add ya update karne pe index bhi update karna padta hai. Isliye index se writes slow ho jaate hain.
 
 Index jitne zyada hain, write utna slow hoga. Har index ko ek extra jagah (storage) bhi chahiye.
+
+| Operation | Bina index ke | Index ke saath |
+|---|---|---|
+| Insert | Table mein ek likhna | Table + har index update |
+| Select (search) | Poori table scan | Index se seedha row |
+| Storage | Sirf table | Table + har index ka space |
 
 ```mermaid
 flowchart LR
@@ -238,11 +284,18 @@ Cassandra ko write-heavy application ke liye use kiya jaata hai (jaise WhatsApp 
 
 Cassandra ka approach ek rough copy jaisa hai:
 
-1. Naya data pehle ek rough copy (memory mein) mein likha jaata hai. Index ko abhi chhoda nahi jaata.
+1. Naya data pehle ek rough copy (memory mein) mein likha jaata hai. Main index ko abhi chhoda nahi jaata.
 2. Jab rough copy bhar jaati hai, toh use ek temporary sorted index mein convert kar diya jaata hai.
 3. Kabhi-kabhi (jab load kam ho), sab temporary indexes ko main index mein merge kar diya jaata hai. Ise compaction bolte hain.
 
 Search karte waqt ye teeno jagah check karta hai: pehle rough copy, phir temporary index, phir main index.
+
+| Step | Kahan likha / dekha | Kab hota hai |
+|---|---|---|
+| Write | Rough copy (memory) | Har naye write pe |
+| Flush | Temporary index | Rough copy bhar jaane pe |
+| Merge (compaction) | Main index | Load kam hone pe |
+| Read | Rough copy, temporary, main (is order mein) | Har search pe |
 
 ```mermaid
 flowchart TD
@@ -256,7 +309,21 @@ flowchart TD
 
 Trade-off: Writes bahut fast hain, kyunki index turant update nahi hota. Lekin reads thode slow hain, kyunki teeno jagah dekhna padta hai.
 
-Iska matlab hai ki read-heavy app ke liye B-Tree achha hai, aur write-heavy app ke liye LSM Tree.
+---
+
+## B-Tree vs LSM Tree
+
+Dono ka kaam ek hi hai (index rakhna), lekin approach alag hai. Ye comparison interview mein bahut kaam aata hai.
+
+| Point | B-Tree | LSM Tree |
+|---|---|---|
+| Read speed | Bahut fast | Thoda slow (kai jagah dekhna padta hai) |
+| Write speed | Achha, lekin index update hota hai | Bahut fast |
+| Best for | Read-heavy app | Write-heavy app |
+| Example DB | PostgreSQL, MySQL | Cassandra, RocksDB |
+| Use case | Login, product search | WhatsApp chat, logs, sensor data |
+
+Matlab read-heavy application ke liye B-Tree achha hai, aur write-heavy application ke liye LSM Tree.
 
 ---
 
@@ -270,7 +337,14 @@ Pehle ye socho:
 2. Kya table bahut bada hai? Agar 100 rows hain, toh index ki zaroorat nahi. 100 rows mein search instant hai. Index tab banao jab 10 lakh ya 1 crore rows hon.
 3. Application read-heavy hai ya write-heavy? Read-heavy hai toh index banao. Write-heavy hai toh LSM jaisa structure chuno jo har write pe index na chhede.
 
-Ek aur example. IndiGo flight booking mein PNR aur last name se search hota hai. Toh unhi columns pe index hoga. First name pe index nahi hoga, kyunki koi wo use karke search nahi karta.
+| Situation | Index banana chahiye? | Kyun? |
+|---|---|---|
+| Email se login, 100 crore users | Haan | Query bahut aati hai, table bahut bada |
+| Date of birth se search, kabhi-kabhi | Nahi | Query rare hai, index ka kharcha faltu |
+| 100 rows ki table | Nahi | Search already instant hai |
+| Write-heavy logs | Minimal ya LSM | Har write pe index update slow karega |
+| IndiGo ka PNR + last name | Haan | Yahi columns se flight search hota hai |
+| IndiGo ka first name | Nahi | Koi isse search nahi karta |
 
 ```mermaid
 flowchart TD
@@ -301,9 +375,9 @@ Ye jawab trade-off ke saath hai, aur interviewer ko samajh aata hai ki concept c
 | Concept | Ek Line Mein |
 |---|---|
 | Index | Sorted structure jo search fast karta hai |
-| Linear Search | Ek-ek check karna (slow) |
-| Binary Search | Sorted list mein aadha-aadha kaat ke search (fast) |
-| Primary Index | Primary key pe index |
+| Linear Search | Ek-ek check karna (O(n), slow) |
+| Binary Search | Sorted list mein aadha-aadha kaat ke search (O(log n), fast) |
+| Primary Index | Primary key pe index, table mein ek |
 | Clustered Index | Actual data bhi usi order mein (ek hi table pe ek) |
 | Non-Clustered Index | Index alag, actual data alag order mein |
 | Secondary Index | Non-primary column pe index |
