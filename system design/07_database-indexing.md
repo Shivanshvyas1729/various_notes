@@ -2,6 +2,8 @@
 
 Ye notes "Database Indexing" lecture (System Design Episode 7) se banaye gaye hain. Language wahi rakhi hai jo lecture mein thi: Hindi mein, technical terms English mein.
 
+**Indexing ki definition:** Index ek extra data structure hai jo ek ya zyada columns ki values ko sorted order mein rakhta hai, aur har value ko actual row ke location (pointer) se jodta hai. Iska kaam database mein search ko fast karna hai, bina poori table scan kiye. Kimat ye hai ki write slow hota hai aur extra storage lagti hai.
+
 ---
 
 ## Table of Contents
@@ -15,6 +17,8 @@ Ye notes "Database Indexing" lecture (System Design Episode 7) se banaye gaye ha
 - [Secondary Index](#secondary-index)
 - [Composite Index](#composite-index)
 - [Index Kaise Store Hota Hai: B-Tree](#index-kaise-store-hota-hai-b-tree)
+- [B-Tree Nodes Kaise Dikhte Hain](#b-tree-nodes-kaise-dikhte-hain)
+- [B-Tree Example: Step by Step](#b-tree-example-step-by-step)
 - [Index Update Ka Problem](#index-update-ka-problem)
 - [LSM Tree aur Cassandra](#lsm-tree-aur-cassandra)
 - [B-Tree vs LSM Tree](#b-tree-vs-lsm-tree)
@@ -254,6 +258,109 @@ Naya record add karna sorted list ke mukable bahut aasaan hai. Naya book aaya, t
 
 ---
 
+## B-Tree Nodes Kaise Dikhte Hain
+
+Pichle section mein B-Tree ko library ke floors se samjhaya tha. Ab asli B-Tree ke andar ke nodes dekhte hain. Har node ek box ki tarah hai jisme kuch keys hoti hain aur har key ke saath ya toh row ka pointer hota hai (leaf node mein) ya child node ka pointer hota hai (internal node mein).
+
+Example ke liye keys simple numbers hain (jaise roll number). Har node mein maximum 2 keys rakhte hain, taaki samajhna aasaan ho.
+
+| Node type | Kya hota hai | Example |
+|---|---|---|
+| Root node | Sabse upar wala node, search yahin se shuru hota hai | Keys: 30, 60 |
+| Internal node | Beech ka node, sirf child ka rasta batata hai | Keys ke beech ke ranges |
+| Leaf node | Sabse neeche, yahan actual row pointer hota hai | Key 10 -> Row A |
+
+Ek tree aisa dikhega:
+
+```mermaid
+flowchart TD
+    R["Root Node<br/>keys: 30 | 60"]
+    R -->|"key 30 se chhota"| N1["Leaf Node<br/>10 -> Row A<br/>20 -> Row B"]
+    R -->|"key 30 se 60 ke beech"| N2["Leaf Node<br/>40 -> Row C<br/>50 -> Row D"]
+    R -->|"key 60 ya usse bada"| N3["Leaf Node<br/>70 -> Row E<br/>80 -> Row F<br/>90 -> Row G"]
+```
+
+Search walkthrough: key 50 dhoondni hai.
+
+| Step | Node | Kya dekha | Result |
+|---|---|---|---|
+| 1 | Root (30, 60) | 50, 30 se bada aur 60 se chhota hai | Middle child pe jao |
+| 2 | Leaf (40, 50) | 50 mil gaya | Row D pe jao |
+
+Sirf 2 node visit karne pe kaam ho gaya. Poora tree scan nahi karna pada.
+
+```mermaid
+flowchart TD
+    R["Root Node<br/>keys: 30 | 60<br/>(Step 1: 50 yahan se middle child mein)"] --> N2["Leaf Node<br/>40 -> Row C<br/>50 -> Row D<br/>(Step 2: 50 mila)"]
+    N2 --> D["Row D"]
+```
+
+### Node Overflow aur Split
+
+Jab node bhar jaata hai aur naya key aata hai, toh node split hota hai. Maan lo ek leaf node mein maximum 3 keys hain aur wo already [10, 20, 30] se bhara hai. Ab key 25 insert karni hai.
+
+| Step | Node ka state | Kya hua |
+|---|---|---|
+| Before | [10, 20, 30] | Node full hai |
+| Insert 25 | [10, 20, 25, 30] | Overflow, 4 keys ho gayi |
+| Split | Beech ki key 20 upar parent mein jaati hai | Node do hisso mein toot jaata hai |
+| After | Left: [10], Right: [25, 30], Parent mein 20 | Tree balanced rehta hai |
+
+```mermaid
+flowchart TD
+    subgraph Before
+        B1["[10, 20, 30]<br/>full node"]
+    end
+    subgraph After
+        P["Parent: 20"] --> L["Left: 10"]
+        P --> RR["Right: 25 | 30"]
+    end
+    Before -->|"25 insert, split"| After
+```
+
+Isi tarah B-Tree apna balance banaye rakhta hai, aur har search ka time lagbhag same rehta hai, chahe data kitna bhi badhe.
+
+## B-Tree Example: Step by Step
+
+Ek concrete example se B-Tree samajhte hain. Is example mein har node maximum 2 keys rakh sakta hai. Keys ko ek-ek karke insert karenge: **10, 20, 5, 6, 12, 30, 7, 17**.
+
+Rule: jab node mein 3 keys ho jaayein, toh beech ki key upar parent mein jaati hai aur node do hisso mein toot jaata hai.
+
+| Insert | Kya hua | Tree ka state |
+|---|---|---|
+| 10 | Pehla key, root bana | [10] |
+| 20 | Same node mein add | [10, 20] |
+| 5 | [5, 10, 20] overflow, 10 upar gaya | Root [10], children [5] aur [20] |
+| 6 | Left leaf mein add | [5, 6] |
+| 12 | Right leaf mein add | [12, 20] |
+| 30 | [12, 20, 30] overflow, 20 upar gaya | Root [10, 20], children [5, 6], [12], [30] |
+| 7 | [5, 6, 7] overflow, 6 upar gaya, root bhi overflow hua, 10 naya root bana | Root [10], left [6] (children 5, 7), right [20] (children 12, 30) |
+| 17 | 17, 10 se bada aur 20 se chhota hai, toh [12] mein add | Final tree |
+
+Final tree:
+
+```mermaid
+flowchart TD
+    R["Root: 10"] --> L["Node: 6"]
+    R --> RT["Node: 20"]
+    L --> L1["Leaf: 5"]
+    L --> L2["Leaf: 7"]
+    RT --> R1["Leaf: 12, 17"]
+    RT --> R2["Leaf: 30"]
+```
+
+Search example: key 17 dhoondni hai.
+
+| Step | Node | Comparison | Next |
+|---|---|---|---|
+| 1 | Root [10] | 17 > 10 | Right child |
+| 2 | Node [20] | 17 < 20 | Left child |
+| 3 | Leaf [12, 17] | 17 mil gaya | Row pointer se row lo |
+
+Sirf 3 nodes visit hue, aur total 8 keys mein se dhoondna pada. Data 8 ki jagah 8 crore bhi ho toh tree ki height kuch hi levels badhti hai.
+
+Ye tree balanced rehta hai, kyunki saare leaves ek hi level par hain. Isi wajah se search ka time har baar lagbhag same rehta hai.
+
 ## Index Update Ka Problem
 
 Har naya record add ya update karne pe index bhi update karna padta hai. Isliye index se writes slow ho jaate hain.
@@ -323,7 +430,15 @@ Dono ka kaam ek hi hai (index rakhna), lekin approach alag hai. Ye comparison in
 | Example DB | PostgreSQL, MySQL | Cassandra, RocksDB |
 | Use case | Login, product search | WhatsApp chat, logs, sensor data |
 
-Matlab read-heavy application ke liye B-Tree achha hai, aur write-heavy application ke liye LSM Tree.
+**Read-heavy ke liye B-Tree use karo.**
+
+**Write-heavy ke liye LSM Tree use karo.**
+
+Write-heavy mein B-Tree slow hai kyunki har write mein random disk I/O hota hai, page split hota hai, aur poora page rewrite hota hai. LSM writes ko memory mein le jaata hai aur sequential disk writes karta hai, isliye fast hai.
+
+Read-heavy mein B-Tree better hai kyunki ek hi tree path mein lookup ho jaata hai. LSM mein read kai SSTables mein dekhna padta hai, bloom filter aur cache se kam hota hai par phir bhi extra kaam hai.
+
+Dono heavy ho toh ek hi structure perfect nahi hota. Isliye real systems mein cache, read replicas, ya writes aur reads ko alag stores mein split karte hain.
 
 ---
 
